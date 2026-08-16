@@ -202,11 +202,15 @@ func (s *Service) lineOf(patient *model.Patient) Line {
 	}
 
 	// The release half of the file says where the animal went and who let it go.
-	release := patient.Release
-	line.OutcomeDay = release.Day
-	line.OutcomeCellID = release.CellID
-	line.RingNo = release.RingNo
-	line.Warden = release.Warden
+	// It only grows once the animal went back out, so it is nil while the file is
+	// still open, after a death, or after it was handed on, and those columns stay
+	// empty until then.
+	if release := patient.Release; release != nil {
+		line.OutcomeDay = release.Day
+		line.OutcomeCellID = release.CellID
+		line.RingNo = release.RingNo
+		line.Warden = release.Warden
+	}
 
 	if patient.Necropsy != nil {
 		line.OutcomeDay = patient.Necropsy.Day
