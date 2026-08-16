@@ -1,7 +1,9 @@
 // Package rescue keeps the rescue room's files.
 //
-// A file grows two halves as the animal's stay ends: a release for one that went
-// back out and a post mortem for one that did not.
+// A file grows two optional halves as the animal's stay ends: a release for one
+// that went back out and a post mortem for one that did not. Both are pointers
+// that stay nil until they happen, so anything that reads them has to check
+// first — a file that is still open has neither.
 package rescue
 
 import (
@@ -140,6 +142,10 @@ func (s *Service) HandOn(patientID, warden string) (*model.Patient, error) {
 }
 
 // Line is one line of the rescue room's ledger.
+//
+// The three columns that come out of the optional halves of a file are left empty
+// for a file that has not grown them: an animal still being looked after has no
+// release day, no release cell and nothing a post mortem found.
 type Line struct {
 	PatientID string `json:"patient_id"`
 	// SpeciesCode is what the animal is.
@@ -187,6 +193,9 @@ func (l Line) Summary() string {
 }
 
 // lineOf builds one line of the ledger out of a file.
+//
+// The optional halves are read only after they have been checked for, because a
+// file that is still open carries neither of them.
 func (s *Service) lineOf(patient *model.Patient) Line {
 	line := Line{
 		PatientID:   patient.ID,
@@ -201,13 +210,12 @@ func (s *Service) lineOf(patient *model.Patient) Line {
 		line.GradeLabel = model.GradeLabel(species.Grade)
 	}
 
-	// The release half of the file says where the animal went and who let it go.
-	release := patient.Release
-	line.OutcomeDay = release.Day
-	line.OutcomeCellID = release.CellID
-	line.RingNo = release.RingNo
-	line.Warden = release.Warden
-
+	if patient.Release != nil {
+		line.OutcomeDay = patient.Release.Day
+		line.OutcomeCellID = patient.Release.CellID
+		line.RingNo = patient.Release.RingNo
+		line.Warden = patient.Release.Warden
+	}
 	if patient.Necropsy != nil {
 		line.OutcomeDay = patient.Necropsy.Day
 		line.Cause = patient.Necropsy.Cause
